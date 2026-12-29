@@ -1,6 +1,6 @@
 {
   "name": "claude-mbti",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Claude의 말투와 행동 성향을 16가지 MBTI 유형 중 하나로 설정합니다.",
   "author": { "name": "JeongUk Park" },
   "license": "MIT",
