@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync, mkdirSync, rmSync, existsSync } from 'node:fs'
+import { readFileSync, writeFileSync, mkdirSync, rmSync, existsSync, realpathSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -77,7 +77,16 @@ export function cmd(args) {
 }
 
 // CLI 진입점: `node mbti-state.mjs cmd <args...>`
-if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+// Node는 기본 설정에서 import.meta.url의 심볼릭 링크를 풀지만 argv[1]은 그대로 두므로, 푼 경로로도 비교한다.
+function isEntryPoint() {
+  if (!process.argv[1]) return false
+  const self = fileURLToPath(import.meta.url)
+  const entry = path.resolve(process.argv[1])
+  if (self === entry) return true
+  try { return self === realpathSync(entry) }
+  catch { return false } // argv[1]이 실제 파일이 아니면(node -e, 확장자 생략 등) import된 것이다
+}
+if (isEntryPoint()) {
   const [sub, ...rest] = process.argv.slice(2)
   // 커맨드에서 "$ARGUMENTS"를 따옴표로 넘겨 셸 메타문자를 차단하므로 공백으로 재분리한다.
   // (따옴표 유무 모두 호환: ["set intj"]도 ["set","intj"]도 동일하게 처리)
