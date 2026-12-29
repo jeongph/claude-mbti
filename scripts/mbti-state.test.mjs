@@ -1,6 +1,6 @@
 import { test, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync, existsSync } from 'node:fs'
+import { mkdtempSync, rmSync, existsSync, symlinkSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { isValidType, getState, setState, clearState, randomType, stateFile } from './mbti-state.mjs'
@@ -84,7 +84,7 @@ test('cmd set (유형 없이) → 크래시 없이 오류 안내', () => {
 })
 
 import { execFileSync } from 'node:child_process'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 const CLI = path.join(path.dirname(fileURLToPath(import.meta.url)), 'mbti-state.mjs')
 function runCli(arg) {
   return execFileSync('node', [CLI, 'cmd', arg], {
@@ -103,4 +103,22 @@ test('CLI: 셸 메타문자 포함 입력은 유형으로만 취급(인젝션 �
   assert.doesNotMatch(out, /PWNED/)          // 부작용 없음
   assert.match(out, /알 수 없|유효하지|목록/) // 유효하지 않은 유형으로 안내
   assert.equal(getState(), null)             // 상태 불변
+})
+test('CLI: 심볼릭 링크를 거친 경로로 실행해도 동작', () => {
+  // ~/.claude를 dotfiles 저장소로 링크해 두면 플러그인 경로에 심볼릭 링크가 들어간다
+  const link = path.join(tmp, 'linked-scripts')
+  symlinkSync(path.dirname(CLI), link)
+  const out = execFileSync('node', [path.join(link, 'mbti-state.mjs'), 'cmd', 'intj'], {
+    env: { ...process.env, CLAUDE_CONFIG_DIR: tmp }, encoding: 'utf8',
+  })
+  assert.match(out, /INTJ/)
+  assert.equal(getState().type, 'intj')
+})
+test('import: argv[1]이 실제 파일이 아니어도 예외가 나지 않고 CLI로 실행되지 않음', () => {
+  const code = `await import(${JSON.stringify(pathToFileURL(CLI).href)})`
+  const out = execFileSync('node', ['--input-type=module', '-e', code, 'cmd', 'intj'], {
+    env: { ...process.env, CLAUDE_CONFIG_DIR: tmp }, encoding: 'utf8',
+  })
+  assert.equal(out, '')
+  assert.equal(getState(), null)
 })
